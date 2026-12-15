@@ -20,13 +20,28 @@ export class Engine {
 
     container.appendChild(this.renderer.domElement);
     this.timer = new THREE.Timer();
+
+    // If the 3D scene cannot start (no WebGPU adapter, or a renderer error), say so
+    // instead of leaving an empty grey box.
+    this.onGlobalError = (ev: ErrorEvent) => {
+      const message = String((ev && ev.message) || '');
+      if (/isInterleavedBufferAttribute|WebGPU|WebGPUAdapter/i.test(message)) {
+        this.showFallback();
+      }
+    };
+    window.addEventListener('error', this.onGlobalError);
   }
 
   public async init() {
     try {
+      const gpu = (navigator as any).gpu;
+      if (!gpu) throw new Error('WebGPU is not available in this browser');
+      const adapter = await gpu.requestAdapter();
+      if (!adapter) throw new Error('No WebGPU adapter available');
       await this.renderer.init();
     } catch (e) {
       console.error("WebGPU initialization failed:", e);
+      this.showFallback();
     }
   }
 
@@ -46,6 +61,7 @@ export class Engine {
   }
 
   private renderFailed = false;
+  private onGlobalError?: (ev: ErrorEvent) => void;
 
   private showFallback() {
     const parent = this.renderer.domElement.parentElement;
@@ -65,6 +81,7 @@ export class Engine {
   }
 
   public dispose() {
+    if (this.onGlobalError) window.removeEventListener('error', this.onGlobalError);
     this.renderer.dispose();
   }
 }
