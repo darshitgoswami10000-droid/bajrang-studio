@@ -35,7 +35,33 @@ export class Engine {
   }
 
   public render(scene: THREE.Scene, camera: THREE.PerspectiveCamera) {
-    this.renderer.render(scene, camera);
+    if (this.renderFailed) return;
+    try {
+      this.renderer.render(scene, camera);
+    } catch (e) {
+      this.renderFailed = true;
+      console.error("3D render failed:", e);
+      this.showFallback();
+    }
+  }
+
+  private renderFailed = false;
+
+  private showFallback() {
+    const parent = this.renderer.domElement.parentElement;
+    if (!parent) return;
+    if (parent.querySelector('[data-3d-fallback]')) return;
+    const el = document.createElement('div');
+    el.setAttribute('data-3d-fallback', 'true');
+    el.style.cssText =
+      'position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:28px;text-align:center;' +
+      'font:500 14px/1.6 system-ui,-apple-system,sans-serif;color:#52525b;background:#f4f4f5;z-index:5;';
+    el.innerHTML =
+      '<div style="max-width:340px">' +
+      '<div style="font-weight:800;font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#18181b;margin-bottom:8px">3D office not available here</div>' +
+      'This browser could not start the 3D scene. It needs WebGPU: Chrome 121 or newer on Android 12+, or a recent Chrome, Edge or Safari on a computer. The rest of the page (teams, logs, team editor) still works.' +
+      '</div>';
+    parent.appendChild(el);
   }
 
   public dispose() {
